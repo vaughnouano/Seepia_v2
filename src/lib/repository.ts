@@ -24,6 +24,7 @@ interface LocalDbSchema {
 
 const LOCAL_DB_PATH = path.join(process.cwd(), "data", "local-db.json");
 const LOCAL_UPLOADS_DIR = path.join(process.cwd(), "public", "uploads");
+let memoryDb: LocalDbSchema | null = null;
 
 function buildSeedData(): LocalDbSchema {
   const g7xId = "11111111-1111-4111-8111-111111111111";
@@ -243,19 +244,28 @@ function buildSeedData(): LocalDbSchema {
 }
 
 async function readLocalDb(): Promise<LocalDbSchema> {
+  if (memoryDb) return memoryDb;
   try {
     const raw = await fs.readFile(LOCAL_DB_PATH, "utf8");
-    return JSON.parse(raw) as LocalDbSchema;
+    memoryDb = JSON.parse(raw) as LocalDbSchema;
+    return memoryDb;
   } catch {
     const seed = buildSeedData();
+    memoryDb = seed;
     await writeLocalDb(seed);
     return seed;
   }
 }
 
 async function writeLocalDb(db: LocalDbSchema): Promise<void> {
-  await fs.mkdir(path.dirname(LOCAL_DB_PATH), { recursive: true });
-  await fs.writeFile(LOCAL_DB_PATH, JSON.stringify(db, null, 2), "utf8");
+  memoryDb = db;
+  try {
+    await fs.mkdir(path.dirname(LOCAL_DB_PATH), { recursive: true });
+    await fs.writeFile(LOCAL_DB_PATH, JSON.stringify(db, null, 2), "utf8");
+  } catch {
+    // Serverless environments (like Vercel) have a read-only filesystem;
+    // keep in-memory fallback so pages never 500 when Supabase vars are not yet set.
+  }
 }
 
 export function getStorageMode(): "supabase" | "local" {
@@ -741,8 +751,14 @@ export async function saveUploadedFile(
     return data.publicUrl;
   }
 
-  const targetDir = path.join(LOCAL_UPLOADS_DIR, folder);
-  await fs.mkdir(targetDir, { recursive: true });
-  await fs.writeFile(path.join(targetDir, fileName), fileBuffer);
-  return `/uploads/${folder}/${fileName}`;
+  try {
+    const targetDir = path.join(LOCAL_UPLOADS_DIR, folder);
+    await fs.mkdir(targetDir, { recursive: true });
+    await fs.writeFile(path.join(targetDir, fileName), fileBuffer);
+    return `/uploads/${folder}/${fileName}`;
+  } catch {
+    // Fallback to inline data URI if running on a read-only serverless filesystem
+    const base64 = fileBuffer.toString("base64");
+    return `data:${mimeType || "image/png"};base64,${base64}`;
+  }
 }
