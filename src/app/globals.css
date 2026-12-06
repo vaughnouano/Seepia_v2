@@ -1,0 +1,128 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+:root {
+  --theme_primary-color: #ef6890;
+  --theme_primary-dark: #bf5373;
+  --theme_secondary-color: #fadae5;
+  --theme_background-color: #fcf0f4;
+  --theme_innercard-shadow: #faf2f5;
+  --theme_dark-font-color: #99435c;
+  --theme_shadow-maroon: #803d50;
+  --theme_camera-shadow-color: #e685a2;
+  --dark-font-color: #1b1b1b;
+
+  /* Shadcn semantic tokens mapped to Seepia palette */
+  --background: #fffefe;
+  --foreground: #1b1b1b;
+  --card: #faf2f5;
+  --card-foreground: #1b1b1b;
+  --popover: #fffefe;
+  --popover-foreground: #1b1b1b;
+  --primary: #ef6890;
+  --primary-foreground: #ffffff;
+  --secondary: #fadae5;
+  --secondary-foreground: #99435c;
+  --muted: #fcf0f4;
+  --muted-foreground: #99435c;
+  --accent: #fadae5;
+  --accent-foreground: #99435c;
+  --destructive: #ef326a;
+  --destructive-foreground: #ffffff;
+  --border: #fadae5;
+  --input: #99435c;
+  --ring: #ef6890;
+  --radius: 0.5rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-poppins), "Poppins", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-poppins), "Poppins", sans-serif;
+    overflow-x: hidden;
+  }
+}
+
+/* Signature Seepia Backgrounds */
+.seepia-home-bg {
+  background-image: linear-gradient(
+    -51.28deg,
+    rgb(252, 240, 244) 0.68%,
+    rgb(255, 213, 226) 100%
+  );
+}
+
+.seepia-booking-bg {
+  background-color: #fcf2f5;
+}
+
+@media (min-width: 768px) {
+  .seepia-booking-bg {
+    background-image: linear-gradient(
+      -36.18deg,
+      rgb(252, 240, 244) 0.68%,
+      rgb(255, 213, 226) 100%
+    );
+  }
+}
+
+/* Signature Seepia Custom Pink Scrollbar (matches Admin Figma) */
+.seepia-scrollbar::-webkit-scrollbar {
+  width: 10px;
+  height: 8px;
+}
+
+.seepia-scrollbar::-webkit-scrollbar-track {
+  background: #fadae5;
+  border-radius: 999px;
+}
+
+.seepia-scrollbar::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #ef6890 0%, #bf5373 100%);
+  border-radius: 999px;
+  border: 2px solid #fadae5;
+}
+
+/* Camera PNG hard pink drop shadows matching Figma */
+.camera-shadow-osmo {
+  filter: drop-shadow(-14px -5px 0px #e685a2);
+}
+
+.camera-shadow-fz55 {
+  filter: drop-shadow(-10px 15px 0px #e685a2);
+}
+
+.camera-shadow-g7x {
+  filter: drop-shadow(9px 12px 0px #e685a2);
+}
+
+.camera-shadow-home-g7x {
+  filter: drop-shadow(0px 6px 12px rgba(0, 0, 0, 0.14));
+}
