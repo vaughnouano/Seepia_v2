@@ -446,10 +446,10 @@ export function CameraCrudDialog({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="featured">Featured (Top Wide)</SelectItem>
-                      <SelectItem value="left">Bottom Left</SelectItem>
-                      <SelectItem value="right">Bottom Right</SelectItem>
-                      <SelectItem value="standard">Additional Grid</SelectItem>
+                      <SelectItem value="featured">Featured (Wide Card)</SelectItem>
+                      <SelectItem value="left">Bento Left (Narrow)</SelectItem>
+                      <SelectItem value="right">Bento Right (Wide)</SelectItem>
+                      <SelectItem value="standard">Standard Grid (2-Col)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
