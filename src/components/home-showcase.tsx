@@ -217,7 +217,13 @@ export function FeaturedCameraCard({
         {/* Camera Image */}
         <div
           className={`relative w-full md:flex-1 flex items-center justify-center ${
-            isCameraRight ? "md:justify-start" : "md:justify-end"
+            isG7xPreset
+              ? isCameraRight
+                ? "md:justify-start"
+                : "md:justify-end"
+              : isCameraRight
+                ? "md:justify-end"
+                : "md:justify-start"
           } pt-2 md:pt-0 md:h-full overflow-visible`}
         >
           {isG7xPreset ? (
@@ -241,7 +247,7 @@ export function FeaturedCameraCard({
               onPointerDown={onImagePointerDown}
               style={camVars}
               className={`w-[84%] max-w-[320px] max-h-[220px] -mt-8 pb-4 md:pb-0 md:mt-0 md:w-[460px] lg:w-[500px] md:max-h-[320px] ${
-                isCameraRight ? "md:-mr-[72px] md:ml-4" : "md:-ml-[72px] md:mr-4"
+                isCameraRight ? "md:-mr-[68px]" : "md:-ml-[68px]"
               } object-contain select-none z-10 seepia-cam-transform ${shadowClass} ${interactiveImgClass}`}
             />
           )}
