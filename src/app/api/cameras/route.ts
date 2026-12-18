@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
-import { createCamera, getStorageMode, listCameras } from "@/lib/repository";
+import { createCamera, getStorageMode, listCameras, sanitizeCardStyle } from "@/lib/repository";
 import { slugify } from "@/lib/utils";
 import type { CameraBadge, CameraLayoutSlot } from "@/types/seepia";
 
@@ -48,6 +48,7 @@ export async function POST(request: NextRequest) {
       price_3_4_days: Number(body.price_3_4_days) || 470,
       price_custom_days: Number(body.price_custom_days) || 450,
       layout_slot: layoutSlot,
+      card_style: sanitizeCardStyle(body.card_style),
       is_active: body.is_active !== false,
       sort_order: Number(body.sort_order) || 10,
     });

@@ -7,6 +7,27 @@ export interface CameraBadge {
 
 export type CameraLayoutSlot = "featured" | "left" | "right" | "standard";
 
+export interface CameraCardStyle {
+  /** Outer white card width in px on desktop */
+  cardWidth?: number;
+  /** Outer white card height in px on desktop */
+  cardHeight?: number;
+  /** Frosted details panel size in px (width for featured horizontal cards, min-height for vertical cards) */
+  infoPanelSize?: number;
+  /** Camera image scale percentage (50 - 160, default 100) */
+  imageScale?: number;
+  /** Camera image horizontal nudge in px (-180 to 180, default 0) */
+  imageOffsetX?: number;
+  /** Camera image vertical nudge in px (-140 to 140, default 0) */
+  imageOffsetY?: number;
+  /** Camera image rotation in degrees (-25 to 25, default 0) */
+  imageRotate?: number;
+  /** Side where camera sits on 'featured' wide cards ('auto' alternates left/right) */
+  featuredSide?: "auto" | "left" | "right";
+  /** Pink sticker drop shadow override ('auto' skips presets that already have baked shadows) */
+  pinkShadow?: "auto" | "on" | "off";
+}
+
 export interface Camera {
   id: string;
   slug: string;
@@ -18,6 +39,7 @@ export interface Camera {
   price_3_4_days: number;
   price_custom_days: number;
   layout_slot: CameraLayoutSlot;
+  card_style?: CameraCardStyle;
   is_active: boolean;
   sort_order: number;
   created_at: string;

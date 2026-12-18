@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
-import { deleteCamera, getCameraById, updateCamera } from "@/lib/repository";
+import { deleteCamera, getCameraById, sanitizeCardStyle, updateCamera } from "@/lib/repository";
 import { slugify } from "@/lib/utils";
 
 export async function GET(
@@ -45,6 +45,7 @@ export async function PATCH(
     if (body.price_3_4_days !== undefined) patch.price_3_4_days = Number(body.price_3_4_days);
     if (body.price_custom_days !== undefined) patch.price_custom_days = Number(body.price_custom_days);
     if (body.layout_slot !== undefined) patch.layout_slot = body.layout_slot;
+    if (body.card_style !== undefined) patch.card_style = sanitizeCardStyle(body.card_style);
     if (body.is_active !== undefined) patch.is_active = Boolean(body.is_active);
     if (body.sort_order !== undefined) patch.sort_order = Number(body.sort_order);
 

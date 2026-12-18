@@ -9,6 +9,7 @@ import type {
   BookingStatus,
   Camera,
   CameraBadge,
+  CameraCardStyle,
   CameraLayoutSlot,
   DurationTier,
   FulfillmentMethod,
@@ -276,6 +277,107 @@ export function getStorageMode(): "supabase" | "local" {
 // CAMERAS CRUD
 // ============================================================
 
+const STYLE_SENTINEL_KEY = "__seepia_card_style";
+
+export function sanitizeCardStyle(raw: unknown): CameraCardStyle {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const obj = raw as Record<string, unknown>;
+  const out: CameraCardStyle = {};
+
+  const num = (v: unknown, min: number, max: number): number | undefined => {
+    if (v === undefined || v === null || v === "") return undefined;
+    const n = Number(v);
+    if (!Number.isFinite(n)) return undefined;
+    return Math.round(Math.min(max, Math.max(min, n)));
+  };
+
+  const cardWidth = num(obj.cardWidth, 280, 992);
+  if (cardWidth !== undefined) out.cardWidth = cardWidth;
+
+  const cardHeight = num(obj.cardHeight, 260, 680);
+  if (cardHeight !== undefined) out.cardHeight = cardHeight;
+
+  const infoPanelSize = num(obj.infoPanelSize, 200, 460);
+  if (infoPanelSize !== undefined) out.infoPanelSize = infoPanelSize;
+
+  const imageScale = num(obj.imageScale, 40, 180);
+  if (imageScale !== undefined && imageScale !== 100) out.imageScale = imageScale;
+
+  const imageOffsetX = num(obj.imageOffsetX, -220, 220);
+  if (imageOffsetX !== undefined && imageOffsetX !== 0) out.imageOffsetX = imageOffsetX;
+
+  const imageOffsetY = num(obj.imageOffsetY, -180, 180);
+  if (imageOffsetY !== undefined && imageOffsetY !== 0) out.imageOffsetY = imageOffsetY;
+
+  const imageRotate = num(obj.imageRotate, -30, 30);
+  if (imageRotate !== undefined && imageRotate !== 0) out.imageRotate = imageRotate;
+
+  if (obj.featuredSide === "left" || obj.featuredSide === "right") {
+    out.featuredSide = obj.featuredSide;
+  }
+
+  if (obj.pinkShadow === "on" || obj.pinkShadow === "off") {
+    out.pinkShadow = obj.pinkShadow;
+  }
+
+  return out;
+}
+
+function normalizeCameraRow(raw: unknown): Camera {
+  const row = raw as Omit<Camera, "badges" | "card_style"> & {
+    badges?: unknown[];
+    card_style?: unknown;
+  };
+  const rawBadges: unknown[] = Array.isArray(row.badges) ? row.badges : [];
+
+  let fallbackStyle: CameraCardStyle = {};
+  const cleanBadges: CameraBadge[] = [];
+
+  for (const item of rawBadges) {
+    if (
+      item &&
+      typeof item === "object" &&
+      STYLE_SENTINEL_KEY in (item as Record<string, unknown>)
+    ) {
+      fallbackStyle = sanitizeCardStyle(
+        (item as Record<string, unknown>)[STYLE_SENTINEL_KEY]
+      );
+    } else if (
+      item &&
+      typeof item === "object" &&
+      "label" in (item as Record<string, unknown>)
+    ) {
+      cleanBadges.push(item as CameraBadge);
+    }
+  }
+
+  const columnStyle = sanitizeCardStyle(row.card_style);
+  const cardStyle =
+    Object.keys(columnStyle).length > 0 ? columnStyle : fallbackStyle;
+
+  return {
+    ...row,
+    badges: cleanBadges,
+    card_style: cardStyle,
+  };
+}
+
+function isMissingCardStyleColumnError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return lower.includes("card_style") && (lower.includes("column") || lower.includes("schema"));
+}
+
+function packBadgesWithFallbackStyle(
+  badges: CameraBadge[],
+  cardStyle: CameraCardStyle
+): unknown[] {
+  const clean = badges.filter(
+    (b) => b && typeof b === "object" && "label" in b && !(STYLE_SENTINEL_KEY in b)
+  );
+  if (Object.keys(cardStyle).length === 0) return clean;
+  return [...clean, { [STYLE_SENTINEL_KEY]: cardStyle }];
+}
+
 export async function listCameras(includeInactive = false): Promise<Camera[]> {
   if (isSupabaseConfigured()) {
     const sb = createSupabaseServerClient();
@@ -285,13 +387,14 @@ export async function listCameras(includeInactive = false): Promise<Camera[]> {
     }
     const { data, error } = await query;
     if (error) throw new Error(error.message);
-    return (data ?? []) as Camera[];
+    return (data ?? []).map(normalizeCameraRow);
   }
 
   const db = await readLocalDb();
   return db.cameras
     .filter((c) => includeInactive || c.is_active)
-    .sort((a, b) => a.sort_order - b.sort_order);
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map(normalizeCameraRow);
 }
 
 export async function getCameraById(id: string): Promise<Camera | null> {
@@ -299,10 +402,11 @@ export async function getCameraById(id: string): Promise<Camera | null> {
     const sb = createSupabaseServerClient();
     const { data, error } = await sb.from("cameras").select("*").eq("id", id).maybeSingle();
     if (error) throw new Error(error.message);
-    return (data as Camera) ?? null;
+    return data ? normalizeCameraRow(data) : null;
   }
   const db = await readLocalDb();
-  return db.cameras.find((c) => c.id === id) ?? null;
+  const found = db.cameras.find((c) => c.id === id);
+  return found ? normalizeCameraRow(found) : null;
 }
 
 export interface CameraInput {
@@ -315,42 +419,85 @@ export interface CameraInput {
   price_3_4_days: number;
   price_custom_days: number;
   layout_slot: CameraLayoutSlot;
+  card_style?: CameraCardStyle;
   is_active: boolean;
   sort_order: number;
 }
 
 export async function createCamera(input: CameraInput): Promise<Camera> {
+  const cleanStyle = sanitizeCardStyle(input.card_style);
+  const cleanInput = {
+    ...input,
+    card_style: cleanStyle,
+  };
+
   if (isSupabaseConfigured()) {
     const sb = createSupabaseServerClient();
-    const { data, error } = await sb.from("cameras").insert(input).select().single();
+    const { data, error } = await sb.from("cameras").insert(cleanInput).select().single();
+    if (error && isMissingCardStyleColumnError(error.message)) {
+      const { card_style: _omitted, ...withoutStyle } = cleanInput;
+      const fallbackPayload = {
+        ...withoutStyle,
+        badges: packBadgesWithFallbackStyle(cleanInput.badges, cleanStyle),
+      };
+      const retry = await sb.from("cameras").insert(fallbackPayload).select().single();
+      if (retry.error) throw new Error(retry.error.message);
+      return normalizeCameraRow(retry.data);
+    }
     if (error) throw new Error(error.message);
-    return data as Camera;
+    return normalizeCameraRow(data);
   }
 
   const db = await readLocalDb();
   const now = new Date().toISOString();
   const created: Camera = {
     id: crypto.randomUUID(),
-    ...input,
+    ...cleanInput,
     created_at: now,
     updated_at: now,
   };
   db.cameras.push(created);
   await writeLocalDb(db);
-  return created;
+  return normalizeCameraRow(created);
 }
 
 export async function updateCamera(id: string, patch: Partial<CameraInput>): Promise<Camera | null> {
+  const cleanPatch: Partial<CameraInput> = { ...patch };
+  if (patch.card_style !== undefined) {
+    cleanPatch.card_style = sanitizeCardStyle(patch.card_style);
+  }
+
   if (isSupabaseConfigured()) {
     const sb = createSupabaseServerClient();
     const { data, error } = await sb
       .from("cameras")
-      .update({ ...patch, updated_at: new Date().toISOString() })
+      .update({ ...cleanPatch, updated_at: new Date().toISOString() })
       .eq("id", id)
       .select()
       .maybeSingle();
+
+    if (error && isMissingCardStyleColumnError(error.message)) {
+      const existing = await getCameraById(id);
+      const { card_style: patchStyle, ...withoutStyle } = cleanPatch;
+      const mergedBadges = cleanPatch.badges ?? existing?.badges ?? [];
+      const mergedStyle =
+        patchStyle !== undefined ? patchStyle : existing?.card_style ?? {};
+      const retry = await sb
+        .from("cameras")
+        .update({
+          ...withoutStyle,
+          badges: packBadgesWithFallbackStyle(mergedBadges, mergedStyle),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", id)
+        .select()
+        .maybeSingle();
+      if (retry.error) throw new Error(retry.error.message);
+      return retry.data ? normalizeCameraRow(retry.data) : null;
+    }
+
     if (error) throw new Error(error.message);
-    return (data as Camera) ?? null;
+    return data ? normalizeCameraRow(data) : null;
   }
 
   const db = await readLocalDb();
@@ -358,11 +505,11 @@ export async function updateCamera(id: string, patch: Partial<CameraInput>): Pro
   if (idx === -1) return null;
   db.cameras[idx] = {
     ...db.cameras[idx],
-    ...patch,
+    ...cleanPatch,
     updated_at: new Date().toISOString(),
   };
   await writeLocalDb(db);
-  return db.cameras[idx];
+  return normalizeCameraRow(db.cameras[idx]);
 }
 
 export async function deleteCamera(id: string): Promise<boolean> {
