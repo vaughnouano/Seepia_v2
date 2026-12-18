@@ -127,18 +127,16 @@ export function HomeShowcase({ cameras }: { cameras: Camera[] }) {
 
         {/* 2. Second Row: Left (OSMO Pocket 4) + Right (FZ55 - PIXPRO) */}
         {(leftCard || rightCard) && (
-          <section className="w-full flex flex-col md:flex-row gap-14 md:gap-[32px] pt-10 md:pt-[64px] items-stretch md:items-end justify-center">
+          <section className="w-full flex flex-col md:flex-row gap-16 md:gap-[32px] pt-10 md:pt-[64px] items-stretch md:items-end justify-center">
             {leftCard && (
               <div className="w-full md:w-[397px] md:h-[513px] bg-white rounded-[32px] p-2.5 md:p-3 flex flex-col">
-                <div className="bg-[#faf2f5] rounded-[20px] drop-shadow-[3px_4px_0px_rgba(0,0,0,0.25)] flex-1 flex flex-col justify-between relative overflow-visible">
-                  <div className="relative h-[160px] md:flex-1 w-full flex items-center justify-center overflow-visible">
-                    <img
-                      src={leftCard.image_url}
-                      alt={leftCard.name}
-                      className="w-[270px] sm:w-[310px] md:w-[350px] -mt-24 md:-mt-[90px] object-contain pointer-events-none select-none camera-shadow-osmo z-10"
-                    />
-                  </div>
-                  <div className="w-full rounded-[20px] border-2 border-[#fadae5] bg-gradient-to-b from-white/80 from-[18%] to-[#fcf0f4]/80 px-6 md:px-8 pt-6 pb-7 md:pb-8 flex flex-col gap-6 z-20">
+                <div className="relative bg-[#faf2f5] rounded-[20px] shadow-[3px_4px_0px_rgba(0,0,0,0.22)] flex-1 flex flex-col justify-end pt-[170px] sm:pt-[185px] md:pt-0 overflow-visible">
+                  <img
+                    src={leftCard.image_url}
+                    alt={leftCard.name}
+                    className="absolute left-1/2 -translate-x-1/2 -top-[48px] sm:-top-[58px] md:-top-[66px] w-[88%] max-w-[340px] md:w-[373px] md:max-w-full h-auto object-contain pointer-events-none select-none z-10"
+                  />
+                  <div className="relative w-full md:min-h-[296px] rounded-[20px] border-[1.5px] border-[#f4d6e1] bg-gradient-to-b from-white/65 from-[18%] to-[#fcf0f4]/80 backdrop-blur-[18px] px-6 md:px-8 pt-6 pb-7 md:pb-8 flex flex-col justify-between gap-6 z-20">
                     <div className="border-b border-[#fadae5] pb-6 pt-2 flex flex-col gap-4">
                       <CameraBadgeList badges={leftCard.badges} />
                       <div className="flex flex-col gap-2">
@@ -160,15 +158,13 @@ export function HomeShowcase({ cameras }: { cameras: Camera[] }) {
 
             {rightCard && (
               <div className="w-full md:w-[563px] md:h-[513px] bg-white rounded-[32px] p-2.5 md:p-3 flex flex-col">
-                <div className="bg-[#faf2f5] rounded-[20px] drop-shadow-[4px_3px_0px_rgba(0,0,0,0.25)] flex-1 flex flex-col justify-between relative overflow-visible">
-                  <div className="relative h-[175px] md:flex-1 w-full flex items-center justify-center overflow-visible">
-                    <img
-                      src={rightCard.image_url}
-                      alt={rightCard.name}
-                      className="w-[300px] sm:w-[360px] md:w-[445px] -mt-12 md:-mt-[72px] rotate-[4.89deg] object-contain pointer-events-none select-none camera-shadow-fz55 z-10"
-                    />
-                  </div>
-                  <div className="w-full rounded-[20px] border-2 border-[#fadae5] bg-gradient-to-b from-white/80 from-[18%] to-[#fcf0f4]/80 px-6 md:px-12 pt-6 pb-7 md:pb-8 flex flex-col gap-6 z-20">
+                <div className="relative bg-[#faf2f5] rounded-[20px] shadow-[3px_4px_0px_rgba(0,0,0,0.22)] flex-1 flex flex-col justify-end pt-[145px] sm:pt-[175px] md:pt-0 overflow-visible">
+                  <img
+                    src={rightCard.image_url}
+                    alt={rightCard.name}
+                    className="absolute left-1/2 -translate-x-1/2 -top-[30px] sm:-top-[44px] md:-top-[58px] w-[90%] max-w-[420px] md:w-[479px] md:max-w-[92%] h-auto object-contain pointer-events-none select-none z-10"
+                  />
+                  <div className="relative w-full md:min-h-[296px] rounded-[20px] border-[1.5px] border-[#f4d6e1] bg-gradient-to-b from-white/65 from-[18%] to-[#fcf0f4]/80 backdrop-blur-[18px] px-6 md:px-12 pt-6 pb-7 md:pb-8 flex flex-col justify-between gap-6 z-20">
                     <div className="border-b border-[#fadae5] pb-6 pt-2 flex flex-col gap-4">
                       <CameraBadgeList badges={rightCard.badges} />
                       <div className="flex flex-col gap-2">
