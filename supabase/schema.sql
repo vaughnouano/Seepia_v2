@@ -18,11 +18,16 @@ create table if not exists public.cameras (
   price_3_4_days integer not null default 470,
   price_custom_days integer not null default 450,
   layout_slot text not null default 'standard' check (layout_slot in ('featured', 'left', 'right', 'standard')),
+  card_style jsonb not null default '{}'::jsonb,
   is_active boolean not null default true,
   sort_order integer not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Safe upgrade for existing databases created before card_style was added
+alter table public.cameras
+  add column if not exists card_style jsonb not null default '{}'::jsonb;
 
 -- 3. Bookings Table
 create table if not exists public.bookings (

@@ -1,10 +1,44 @@
 "use client";
 
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import Link from "next/link";
 import { Heart, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { Camera, CameraBadge } from "@/types/seepia";
+import type {
+  Camera,
+  CameraBadge,
+  CameraCardStyle,
+  CameraLayoutSlot,
+} from "@/types/seepia";
+
+export const SLOT_DEFAULT_DIMENSIONS: Record<
+  CameraLayoutSlot,
+  { cardWidth: number; cardHeight: number; infoPanelSize: number }
+> = {
+  featured: { cardWidth: 923, cardHeight: 360, infoPanelSize: 320 },
+  left: { cardWidth: 397, cardHeight: 513, infoPanelSize: 296 },
+  right: { cardWidth: 563, cardHeight: 513, infoPanelSize: 296 },
+  standard: { cardWidth: 480, cardHeight: 480, infoPanelSize: 280 },
+};
+
+function getCameraTransformVars(style?: CameraCardStyle): CSSProperties {
+  const vars: Record<string, string> = {};
+  if (style?.imageOffsetX) vars["--cam-x"] = `${style.imageOffsetX}px`;
+  if (style?.imageOffsetY) vars["--cam-y"] = `${style.imageOffsetY}px`;
+  if (style?.imageScale && style.imageScale !== 100) {
+    vars["--cam-scale"] = String(style.imageScale / 100);
+  }
+  if (style?.imageRotate) vars["--cam-rot"] = `${style.imageRotate}deg`;
+  return vars as CSSProperties;
+}
+
+function shouldApplyPinkShadow(camera: Camera): boolean {
+  const mode = camera.card_style?.pinkShadow ?? "auto";
+  if (mode === "on") return true;
+  if (mode === "off") return false;
+  return !camera.image_url.startsWith("/equipment-mock/");
+}
 
 function CameraBadgeList({ badges }: { badges: CameraBadge[] }) {
   if (!badges || badges.length === 0) return null;
@@ -36,7 +70,31 @@ function CameraBadgeList({ badges }: { badges: CameraBadge[] }) {
   );
 }
 
-function BookButton({ slug, fullMobile = true }: { slug: string; fullMobile?: boolean }) {
+function BookButton({
+  slug,
+  fullMobile = true,
+  preview = false,
+}: {
+  slug: string;
+  fullMobile?: boolean;
+  preview?: boolean;
+}) {
+  if (preview) {
+    return (
+      <Button
+        type="button"
+        variant="seepia"
+        tabIndex={-1}
+        className={`${
+          fullMobile ? "w-full md:w-auto" : "w-auto"
+        } h-[56px] md:h-[48px] px-12 rounded-[8px] font-bold italic text-[24px] leading-[20px] tracking-[-0.48px] text-[#fcf0f4] gap-4 pointer-events-none`}
+      >
+        <span>BOOK</span>
+        <Heart className="size-6 stroke-[2.2]" />
+      </Button>
+    );
+  }
+
   return (
     <Button
       asChild
@@ -54,20 +112,29 @@ function BookButton({ slug, fullMobile = true }: { slug: string; fullMobile?: bo
 }
 
 type ShowcaseRow =
-  | { type: "featured"; camera: Camera }
+  | { type: "featured"; camera: Camera; side: "left" | "right" }
   | { type: "pair"; cameras: Camera[] }
   | { type: "standard"; cameras: Camera[] };
 
 function buildShowcaseRows(cameras: Camera[]): ShowcaseRow[] {
   const sorted = [...cameras].sort((a, b) => a.sort_order - b.sort_order);
   const rows: ShowcaseRow[] = [];
+  let featuredCount = 0;
   let i = 0;
 
   while (i < sorted.length) {
     const cam = sorted[i];
 
     if (cam.layout_slot === "featured") {
-      rows.push({ type: "featured", camera: cam });
+      const explicitSide = cam.card_style?.featuredSide;
+      const side: "left" | "right" =
+        explicitSide === "left" || explicitSide === "right"
+          ? explicitSide
+          : featuredCount % 2 === 0
+            ? "left"
+            : "right";
+      featuredCount += 1;
+      rows.push({ type: "featured", camera: cam, side });
       i += 1;
       continue;
     }
@@ -95,38 +162,96 @@ function buildShowcaseRows(cameras: Camera[]): ShowcaseRow[] {
   return rows;
 }
 
-function FeaturedCameraCard({ camera }: { camera: Camera }) {
+export function FeaturedCameraCard({
+  camera,
+  side = "left",
+  preview = false,
+  onImagePointerDown,
+}: {
+  camera: Camera;
+  side?: "left" | "right";
+  preview?: boolean;
+  onImagePointerDown?: (e: ReactPointerEvent<HTMLImageElement>) => void;
+}) {
+  const style = camera.card_style;
   const isG7xPreset = camera.image_url.includes("canon_g7x_top");
-  const hasBakedShadow = camera.image_url.startsWith("/equipment-mock/");
+  const applyPinkShadow = shouldApplyPinkShadow(camera);
+  const isCameraRight = side === "right";
+
+  const cardWidth = style?.cardWidth ?? SLOT_DEFAULT_DIMENSIONS.featured.cardWidth;
+  const cardHeight = style?.cardHeight ?? SLOT_DEFAULT_DIMENSIONS.featured.cardHeight;
+  const infoWidth = style?.infoPanelSize ?? SLOT_DEFAULT_DIMENSIONS.featured.infoPanelSize;
+
+  const outerVars = { "--card-w": `${cardWidth}px` } as CSSProperties;
+  const innerVars = { "--card-h": `${cardHeight}px` } as CSSProperties;
+  const infoVars = { "--info-size": `${infoWidth}px` } as CSSProperties;
+  const camVars = getCameraTransformVars(style);
+
+  const shadowClass = isG7xPreset
+    ? style?.pinkShadow === "on"
+      ? "camera-shadow-g7x"
+      : style?.pinkShadow === "off"
+        ? ""
+        : "camera-shadow-home-g7x"
+    : applyPinkShadow
+      ? "camera-shadow-g7x"
+      : "";
+
+  const interactiveImgClass = onImagePointerDown
+    ? "cursor-grab active:cursor-grabbing pointer-events-auto"
+    : "pointer-events-none";
 
   return (
     <section
-      className={`w-full ${
-        isG7xPreset ? "md:max-w-[923px] md:ml-auto" : ""
+      style={outerVars}
+      className={`w-full seepia-card-w ${
+        isCameraRight ? "md:mr-auto" : "md:ml-auto"
       } bg-white rounded-[32px] p-2.5 md:p-3`}
     >
-      <div className="bg-[#fcf0f4] rounded-[20px] shadow-[1px_5px_0px_rgba(0,0,0,0.22)] flex flex-col md:flex-row md:h-[360px] items-center justify-end relative overflow-visible">
+      <div
+        style={innerVars}
+        className={`bg-[#fcf0f4] rounded-[20px] shadow-[1px_5px_0px_rgba(0,0,0,0.22)] flex flex-col ${
+          isCameraRight ? "md:flex-row-reverse" : "md:flex-row"
+        } seepia-card-h items-center justify-end relative overflow-visible`}
+      >
         {/* Camera Image */}
-        <div className="relative w-full md:flex-1 flex items-center justify-center md:justify-end pt-2 md:pt-0 md:h-full overflow-visible">
+        <div
+          className={`relative w-full md:flex-1 flex items-center justify-center ${
+            isCameraRight ? "md:justify-start" : "md:justify-end"
+          } pt-2 md:pt-0 md:h-full overflow-visible`}
+        >
           {isG7xPreset ? (
             <img
               src={camera.image_url}
               alt={camera.name}
-              className="w-[92%] max-w-[360px] -mt-12 md:mt-0 md:max-w-none md:w-[620px] lg:w-[690px] md:-ml-[128px] md:mr-[-14px] -rotate-[0.13deg] object-contain pointer-events-none select-none camera-shadow-home-g7x z-10"
+              draggable={false}
+              onPointerDown={onImagePointerDown}
+              style={camVars}
+              className={`w-[92%] max-w-[360px] -mt-12 md:mt-0 md:max-w-none md:w-[620px] lg:w-[690px] ${
+                isCameraRight
+                  ? "md:-mr-[128px] md:ml-[-14px]"
+                  : "md:-ml-[128px] md:mr-[-14px]"
+              } -rotate-[0.13deg] object-contain select-none z-10 seepia-cam-transform ${shadowClass} ${interactiveImgClass}`}
             />
           ) : (
             <img
               src={camera.image_url}
               alt={camera.name}
-              className={`w-[84%] max-w-[320px] max-h-[220px] -mt-8 pb-4 md:pb-0 md:mt-0 md:w-[440px] lg:w-[480px] md:max-h-[300px] md:mx-auto object-contain pointer-events-none select-none z-10 ${
-                hasBakedShadow ? "" : "camera-shadow-g7x"
-              }`}
+              draggable={false}
+              onPointerDown={onImagePointerDown}
+              style={camVars}
+              className={`w-[84%] max-w-[320px] max-h-[220px] -mt-8 pb-4 md:pb-0 md:mt-0 md:w-[460px] lg:w-[500px] md:max-h-[320px] ${
+                isCameraRight ? "md:-mr-[72px] md:ml-4" : "md:-ml-[72px] md:mr-4"
+              } object-contain select-none z-10 seepia-cam-transform ${shadowClass} ${interactiveImgClass}`}
             />
           )}
         </div>
 
         {/* Frosted Details Panel */}
-        <div className="w-full md:w-[320px] md:h-full shrink-0 rounded-[20px] border-[1.5px] border-[#f4d6e1] bg-gradient-to-b from-white/74 from-[18%] to-[#fcf0f4]/84 backdrop-blur-[16px] px-6 md:px-8 py-6 flex flex-col justify-between gap-6 z-20">
+        <div
+          style={infoVars}
+          className="w-full seepia-info-w md:h-full shrink-0 rounded-[20px] border-[1.5px] border-[#f4d6e1] bg-gradient-to-b from-white/74 from-[18%] to-[#fcf0f4]/84 backdrop-blur-[16px] px-6 md:px-8 py-6 flex flex-col justify-between gap-6 z-20"
+        >
           <div className="border-b border-[#cdcdcd] pb-6 pt-1 md:pt-3 flex flex-col gap-4">
             <CameraBadgeList badges={camera.badges} />
             <div className="flex flex-col gap-2">
@@ -141,7 +266,7 @@ function FeaturedCameraCard({ camera }: { camera: Camera }) {
             </div>
           </div>
           <div className="pb-1 md:pb-2">
-            <BookButton slug={camera.slug} />
+            <BookButton slug={camera.slug} preview={preview} />
           </div>
         </div>
       </div>
@@ -149,40 +274,64 @@ function FeaturedCameraCard({ camera }: { camera: Camera }) {
   );
 }
 
-function BentoCompactCard({
+export function BentoCompactCard({
   camera,
   variant,
+  preview = false,
+  onImagePointerDown,
 }: {
   camera: Camera;
   variant: "left" | "right";
+  preview?: boolean;
+  onImagePointerDown?: (e: ReactPointerEvent<HTMLImageElement>) => void;
 }) {
+  const style = camera.card_style;
   const isLeft = variant === "left";
   const isOsmoPreset = camera.image_url.includes("dji-osmo-pocket-4");
   const isFz55Preset = camera.image_url.includes("kodak-fz55-pixpro");
-  const hasBakedShadow = camera.image_url.startsWith("/equipment-mock/");
+  const applyPinkShadow = shouldApplyPinkShadow(camera);
+
+  const defaults = isLeft
+    ? SLOT_DEFAULT_DIMENSIONS.left
+    : SLOT_DEFAULT_DIMENSIONS.right;
+  const cardWidth = style?.cardWidth ?? defaults.cardWidth;
+  const cardHeight = style?.cardHeight ?? defaults.cardHeight;
+  const infoHeight = style?.infoPanelSize ?? defaults.infoPanelSize;
+
+  const outerVars = {
+    "--card-w": `${cardWidth}px`,
+    "--card-h": `${cardHeight}px`,
+  } as CSSProperties;
+  const infoVars = { "--info-size": `${infoHeight}px` } as CSSProperties;
+  const camVars = getCameraTransformVars(style);
+
+  const interactiveImgClass = onImagePointerDown
+    ? "cursor-grab active:cursor-grabbing pointer-events-auto"
+    : "pointer-events-none";
 
   let imgClassName: string;
   if (isOsmoPreset) {
-    imgClassName =
-      "absolute left-1/2 -translate-x-1/2 -top-[48px] sm:-top-[58px] md:-top-[66px] w-[88%] max-w-[340px] md:w-[373px] md:max-w-full h-auto object-contain pointer-events-none select-none z-10";
+    imgClassName = `absolute left-0 right-0 mx-auto -top-[48px] sm:-top-[58px] md:-top-[66px] w-[88%] max-w-[340px] md:w-[373px] md:max-w-full h-auto object-contain select-none z-10 seepia-cam-transform ${
+      applyPinkShadow ? "camera-shadow-g7x" : ""
+    } ${interactiveImgClass}`;
   } else if (isFz55Preset) {
-    imgClassName =
-      "absolute left-1/2 -translate-x-1/2 -top-[30px] sm:-top-[44px] md:-top-[58px] w-[90%] max-w-[420px] md:w-[479px] md:max-w-[92%] h-auto object-contain pointer-events-none select-none z-10";
+    imgClassName = `absolute left-0 right-0 mx-auto -top-[30px] sm:-top-[44px] md:-top-[58px] w-[90%] max-w-[420px] md:w-[479px] md:max-w-[92%] h-auto object-contain select-none z-10 seepia-cam-transform ${
+      applyPinkShadow ? "camera-shadow-g7x" : ""
+    } ${interactiveImgClass}`;
   } else if (isLeft) {
-    imgClassName = `absolute left-1/2 -translate-x-1/2 -top-[32px] md:-top-[44px] w-[82%] max-w-[300px] max-h-[260px] md:max-h-[280px] object-contain pointer-events-none select-none z-10 ${
-      hasBakedShadow ? "" : "camera-shadow-g7x"
-    }`;
+    imgClassName = `absolute left-0 right-0 mx-auto -top-[32px] md:-top-[44px] w-[82%] max-w-[300px] max-h-[260px] md:max-h-[280px] object-contain select-none z-10 seepia-cam-transform ${
+      applyPinkShadow ? "camera-shadow-g7x" : ""
+    } ${interactiveImgClass}`;
   } else {
-    imgClassName = `absolute left-1/2 -translate-x-1/2 -top-[28px] md:-top-[42px] w-[84%] max-w-[380px] max-h-[250px] md:max-h-[280px] object-contain pointer-events-none select-none z-10 ${
-      hasBakedShadow ? "" : "camera-shadow-g7x"
-    }`;
+    imgClassName = `absolute left-0 right-0 mx-auto -top-[28px] md:-top-[42px] w-[84%] max-w-[380px] max-h-[250px] md:max-h-[280px] object-contain select-none z-10 seepia-cam-transform ${
+      applyPinkShadow ? "camera-shadow-g7x" : ""
+    } ${interactiveImgClass}`;
   }
 
   return (
     <div
-      className={`w-full ${
-        isLeft ? "md:w-[397px]" : "md:w-[563px]"
-      } md:h-[513px] bg-white rounded-[32px] p-2.5 md:p-3 flex flex-col`}
+      style={outerVars}
+      className="w-full seepia-card-w seepia-card-h bg-white rounded-[32px] p-2.5 md:p-3 flex flex-col"
     >
       <div
         className={`relative bg-[#faf2f5] rounded-[20px] shadow-[3px_4px_0px_rgba(0,0,0,0.22)] flex-1 flex flex-col justify-end ${
@@ -191,9 +340,17 @@ function BentoCompactCard({
             : "pt-[145px] sm:pt-[175px] md:pt-0"
         } overflow-visible`}
       >
-        <img src={camera.image_url} alt={camera.name} className={imgClassName} />
+        <img
+          src={camera.image_url}
+          alt={camera.name}
+          draggable={false}
+          onPointerDown={onImagePointerDown}
+          style={camVars}
+          className={imgClassName}
+        />
         <div
-          className={`relative w-full md:min-h-[296px] rounded-[20px] border-[1.5px] border-[#f4d6e1] bg-gradient-to-b from-white/74 from-[18%] to-[#fcf0f4]/84 backdrop-blur-[18px] ${
+          style={infoVars}
+          className={`relative w-full seepia-info-h rounded-[20px] border-[1.5px] border-[#f4d6e1] bg-gradient-to-b from-white/74 from-[18%] to-[#fcf0f4]/84 backdrop-blur-[18px] ${
             isLeft ? "px-6 md:px-8" : "px-6 md:px-12"
           } pt-6 pb-7 md:pb-8 flex flex-col justify-between gap-6 z-20`}
         >
@@ -211,7 +368,7 @@ function BentoCompactCard({
             </div>
           </div>
           <div className="pb-1">
-            <BookButton slug={camera.slug} />
+            <BookButton slug={camera.slug} preview={preview} />
           </div>
         </div>
       </div>
@@ -219,20 +376,56 @@ function BentoCompactCard({
   );
 }
 
-function StandardCameraCard({ camera }: { camera: Camera }) {
-  const hasBakedShadow = camera.image_url.startsWith("/equipment-mock/");
+export function StandardCameraCard({
+  camera,
+  preview = false,
+  onImagePointerDown,
+}: {
+  camera: Camera;
+  preview?: boolean;
+  onImagePointerDown?: (e: ReactPointerEvent<HTMLImageElement>) => void;
+}) {
+  const style = camera.card_style;
+  const applyPinkShadow = shouldApplyPinkShadow(camera);
+  const cardHeight = style?.cardHeight ?? SLOT_DEFAULT_DIMENSIONS.standard.cardHeight;
+  const infoHeight = style?.infoPanelSize ?? SLOT_DEFAULT_DIMENSIONS.standard.infoPanelSize;
+  const hasCustomWidth = Boolean(style?.cardWidth);
+
+  const outerVars: Record<string, string> = {
+    "--card-h": `${cardHeight}px`,
+  };
+  if (style?.cardWidth) {
+    outerVars["--card-w"] = `${style.cardWidth}px`;
+  }
+  const infoVars = { "--info-size": `${infoHeight}px` } as CSSProperties;
+  const camVars = getCameraTransformVars(style);
+
+  const interactiveImgClass = onImagePointerDown
+    ? "cursor-grab active:cursor-grabbing pointer-events-auto"
+    : "pointer-events-none";
 
   return (
-    <div className="w-full md:min-h-[480px] bg-white rounded-[32px] p-2.5 md:p-3 flex flex-col">
-      <div className="relative bg-[#faf2f5] rounded-[20px] shadow-[3px_4px_0px_rgba(0,0,0,0.22)] flex-1 flex flex-col justify-end pt-[165px] sm:pt-[180px] overflow-visible">
+    <div
+      style={outerVars as CSSProperties}
+      className={`w-full ${
+        hasCustomWidth ? "seepia-card-w mx-auto" : ""
+      } seepia-card-h bg-white rounded-[32px] p-2.5 md:p-3 flex flex-col`}
+    >
+      <div className="relative bg-[#faf2f5] rounded-[20px] shadow-[3px_4px_0px_rgba(0,0,0,0.22)] flex-1 flex flex-col justify-end pt-[165px] sm:pt-[180px] md:pt-0 overflow-visible">
         <img
           src={camera.image_url}
           alt={camera.name}
-          className={`absolute left-1/2 -translate-x-1/2 -top-[28px] md:-top-[36px] w-[78%] max-w-[320px] max-h-[240px] object-contain pointer-events-none select-none z-10 ${
-            hasBakedShadow ? "" : "camera-shadow-g7x"
-          }`}
+          draggable={false}
+          onPointerDown={onImagePointerDown}
+          style={camVars}
+          className={`absolute left-0 right-0 mx-auto -top-[28px] md:-top-[36px] w-[78%] max-w-[320px] max-h-[240px] object-contain select-none z-10 seepia-cam-transform ${
+            applyPinkShadow ? "camera-shadow-g7x" : ""
+          } ${interactiveImgClass}`}
         />
-        <div className="relative w-full md:min-h-[280px] rounded-[20px] border-[1.5px] border-[#f4d6e1] bg-gradient-to-b from-white/74 from-[18%] to-[#fcf0f4]/84 backdrop-blur-[18px] px-6 md:px-8 pt-6 pb-7 flex flex-col justify-between gap-6 z-20">
+        <div
+          style={infoVars}
+          className="relative w-full seepia-info-h rounded-[20px] border-[1.5px] border-[#f4d6e1] bg-gradient-to-b from-white/74 from-[18%] to-[#fcf0f4]/84 backdrop-blur-[18px] px-6 md:px-8 pt-6 pb-7 flex flex-col justify-between gap-6 z-20"
+        >
           <div className="border-b border-[#fadae5] pb-5 pt-2 flex flex-col gap-3">
             <CameraBadgeList badges={camera.badges} />
             <div className="flex flex-col gap-2">
@@ -247,7 +440,7 @@ function StandardCameraCard({ camera }: { camera: Camera }) {
             </div>
           </div>
           <div className="pb-1">
-            <BookButton slug={camera.slug} />
+            <BookButton slug={camera.slug} preview={preview} />
           </div>
         </div>
       </div>
@@ -287,9 +480,9 @@ export function HomeShowcase({ cameras }: { cameras: Camera[] }) {
             return (
               <div
                 key={`featured-${row.camera.id}`}
-                className={`w-full ${rowIndex > 0 ? "pt-6 md:pt-4" : ""}`}
+                className={`w-full ${rowIndex > 0 ? "pt-6 md:pt-6" : ""}`}
               >
-                <FeaturedCameraCard camera={row.camera} />
+                <FeaturedCameraCard camera={row.camera} side={row.side} />
               </div>
             );
           }
